@@ -1,10 +1,13 @@
-name: Build Minecraft Mod
+name: Build Minecraft Forge 1.12.2 Mod
 
 on:
   workflow_dispatch:
   push:
     branches:
       - main
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -17,7 +20,7 @@ jobs:
       - name: Setup Java 8
         uses: actions/setup-java@v5
         with:
-          distribution: zulu
+          distribution: temurin
           java-version: '8'
 
       - name: Setup Gradle 4.9
@@ -25,22 +28,41 @@ jobs:
         with:
           gradle-version: '4.9'
 
-      - name: Repo icerigi
+      - name: Extract project ZIP
         run: |
-          ls -la
-          ls -la */ | head -50
-          cat build.gradle | head -40 || true
+          mkdir -p project
+          unzip -q onrlox_mutant_github.zip -d project
+          find project -name build.gradle -print
 
-      - name: Build Mod
+      - name: Find Gradle project
         run: |
-          if [ -f gradlew ]; then chmod +x gradlew && ./gradlew build --no-daemon --info; else gradle build --no-daemon --info; fi
+          FILE=$(find project -name build.gradle -print -quit)
+          if [ -z "$FILE" ]; then
+            echo "build.gradle bulunamadi!"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$FILE")" >> "$GITHUB_ENV"
 
-      - name: List JARs
-        run: find . -name "*.jar" -not -path "./.gradle/*"
+      - name: Build JAR
+        run: |
+          cd "$PROJECT_DIR"
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew clean build --no-daemon
+          else
+            gradle clean build --no-daemon
+          fi
+
+      - name: Find JAR
+        run: |
+          find "$PROJECT_DIR" -type f -name "*.jar" \
+            ! -name "*sources.jar" \
+            ! -name "*javadoc.jar" \
+            -print
 
       - name: Upload JAR
         uses: actions/upload-artifact@v5
         with:
-          name: onrlox-mutant-jar
-          path: "**/build/libs/*.jar"
+          name: Minecraft-Mod-JAR
+          path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
           if-no-files-found: error
