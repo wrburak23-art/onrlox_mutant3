@@ -25,8 +25,15 @@ jobs:
         with:
           gradle-version: '4.9'
 
+      - name: Repo icerigi
+        run: |
+          ls -la
+          ls -la */ | head -50
+          cat build.gradle | head -40 || true
+
       - name: Build Mod
-        run: gradle build --no-daemon
+        run: |
+          if [ -f gradlew ]; then chmod +x gradlew && ./gradlew build --no-daemon --info; else gradle build --no-daemon --info; fi
 
       - name: List JARs
         run: find . -name "*.jar" -not -path "./.gradle/*"
